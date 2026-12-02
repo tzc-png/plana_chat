@@ -279,7 +279,8 @@ class TelegramBot:
             # 无营养消息也判断一次话题是否收尾，若收尾则拾起旧话题
             try:
                 if await self.pipeline._topic_finished_after_no_content(user_id, text):
-                    await self._settle_and_resume(chat_id, user_id, text)
+                    scene = await self.pipeline._judge_scene(user_id)
+                    await self._settle_and_resume(chat_id, user_id, text, scene=scene)
             except Exception:
                 logger.warning("无营养消息后的收尾判断失败", exc_info=True)
             return
@@ -294,6 +295,9 @@ class TelegramBot:
             self.pipeline._settle_topic_affinity(user_id)  # 旧话题好感度结算
         self.pipeline.memory.set_current_topic(user_id, judge["topic"], "normal")
 
+        # 场景判断：本 turn 判一次，主回复/续接/拾起复用
+        scene = await self.pipeline._judge_scene(user_id)
+
         await self.send_chat_action(chat_id, "typing")
 
         # 阶段2+3：生成回复，发送前查 FIFO（同话题合并重生成 / 不同话题放弃）
@@ -303,7 +307,7 @@ class TelegramBot:
             combined = "（老师此前说、尚未回复）\n" + "\n".join(pending) if len(pending) > 1 else pending[0]
 
             # 阶段2：生成回复（纯生成 + 自检 + 申请判断 + 重生成）
-            display_text, emotion = await self.pipeline.generate(user_id, combined)
+            display_text, emotion = await self.pipeline.generate(user_id, combined, scene=scene)
             if self.cfg.behavior.get("self_review", True):
                 try:
                     display_text, emotion = await self.pipeline.self_review(user_id, combined, display_text, emotion)
@@ -317,7 +321,7 @@ class TelegramBot:
             try:
                 upgraded = await self.pipeline._handle_application(user_id, combined)
                 if upgraded:
-                    result = await self.pipeline.regenerate_after_upgrade(user_id, combined, upgraded)
+                    result = await self.pipeline.regenerate_after_upgrade(user_id, combined, upgraded, scene=scene)
                     if result:
                         display_text, emotion = result
             except Exception:
@@ -379,16 +383,16 @@ class TelegramBot:
                 if self.fifo:
                     logger.info("跳过续接：有新消息")
                 else:
-                    await self._topic_follow_up(chat_id, user_id, text, display_text)
+                    await self._topic_follow_up(chat_id, user_id, text, display_text, scene=scene)
             except Exception:
                 logger.exception("话题续接失败")
 
-    async def _settle_and_resume(self, chat_id: int, user_id: str, text: str) -> None:
+    async def _settle_and_resume(self, chat_id: int, user_id: str, text: str, scene: str = "") -> None:
         """结算当前话题好感度并拾起一个挂起话题（若合适）。"""
         self.pipeline._settle_topic_affinity(user_id)
         # 清空当前话题：话题已结束，无论是否拾起都不再残留（避免静默超时误挂起幽灵话题）
         self.pipeline.memory.set_current_topic(user_id, "", "normal")
-        resume = await self.pipeline._resume_pending_topic(user_id)
+        resume = await self.pipeline._resume_pending_topic(user_id, scene=scene)
         if resume:
             try:
                 resume, _ = await self.pipeline.self_review(user_id, text, resume, "neutral")
@@ -401,7 +405,7 @@ class TelegramBot:
             await self.send_text(chat_id, resume)
             await self.pipeline.store_assistant(user_id, resume)
 
-    async def _topic_follow_up(self, chat_id: int, user_id: str, text: str, display_text: str) -> None:
+    async def _topic_follow_up(self, chat_id: int, user_id: str, text: str, display_text: str, scene: str = "") -> None:
         """话题续接：二态判断 finished / continuing，续接或结算+拾起。"""
         if self.mode == "active":
             state = "continuing"
@@ -413,7 +417,7 @@ class TelegramBot:
                 # 低精力/有挂起提醒：不续接，但话题保持进行中（不结算、不清空，留给老师下一条继续）
                 return
             cur_topic = self.pipeline.memory.get_current_topic(user_id)["topic"]
-            cont = await self.pipeline._topic_continuation(user_id, cur_topic or text, text, display_text)
+            cont = await self.pipeline._topic_continuation(user_id, cur_topic or text, text, display_text, scene=scene)
             if cont:
                 try:
                     cont, _ = await self.pipeline.self_review(user_id, text, cont, "neutral")
@@ -426,7 +430,7 @@ class TelegramBot:
                 await self.send_text(chat_id, cont)
                 await self.pipeline.store_assistant(user_id, cont)
         else:  # finished
-            await self._settle_and_resume(chat_id, user_id, text)
+            await self._settle_and_resume(chat_id, user_id, text, scene=scene)
 
     async def _reminder_loop(self) -> None:
         """每 60 秒检查一次是否有到期的提醒任务。"""

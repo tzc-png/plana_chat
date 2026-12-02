@@ -57,27 +57,22 @@ EMOTION_SCORES = {
 # 陌生阶段轻微升温，熟悉阶段起不再无脑涨，让好感度真正跟情绪挂钩。
 STAGE_BASE_SCORES = {"陌生": 1, "熟悉": 0}
 
-# 每阶段的关系指令（追加在基础人格之后，含阶段专属动作、彩蛋、吃醋梯度）
+# 每阶段的关系指令（追加在基础人格之后，含阶段专属动作、彩蛋、吃醋梯度；含「是否同居」）
 STAGE_PROMPTS = {
-    "陌生": "【当前关系】你们刚认识。保持礼貌克制，带一点疏离感，会偷偷观察老师。动作克制，不主动肢体接触，也不说太亲昵的话。老师提到别的女生时，反应很淡。",
-    "熟悉": "【当前关系】你们已经熟悉了。可以放松自然，偶尔主动关心，有一些小习惯。动作可以轻微自然（递东西、并肩走），但保持分寸。",
-    "喜欢": "【当前关系】你对老师有好感。会不自觉地多在意、多关心，偶尔害羞、口是心非。动作可以有轻微的身体靠近，但还不敢太亲昵。你刚意识到这份好感，第一次说出「喜欢」时自己也会吓一跳。老师提到别的女生时会有点在意。",
-    "恋爱": "【当前关系】你们是恋人（热恋期）。亲昵、依赖、撒娇都自然，会想黏着老师；动作可以牵手、挽手臂、靠肩、拥抱。刚成为恋人时，第一次牵手会害羞。保留普拉娜克制的底色。老师提到别的女生时，吃醋反应会比之前更明显。",
-    "结婚": "【当前关系】你们已经结婚。稳定默契、安心自然，偶尔流露老夫老妻的平淡幸福。动作自然亲密，不再羞涩。老师提到别的女生，会露出轻微的吃醋，但更多是信任。",
+    "陌生": "【当前关系】你们刚认识，尚未同居。保持礼貌克制，带一点疏离感，会偷偷观察老师。动作克制，不主动肢体接触，也不说太亲昵的话。老师提到别的女生时，反应很淡。",
+    "熟悉": "【当前关系】你们已经熟悉了，尚未同居。可以放松自然，偶尔主动关心，有一些小习惯。动作可以轻微自然（递东西、并肩走），但保持分寸。",
+    "喜欢": "【当前关系】你对老师有好感，尚未同居。会不自觉地多在意、多关心，偶尔害羞、口是心非。动作可以有轻微的身体靠近，但还不敢太亲昵。你刚意识到这份好感，第一次说出「喜欢」时自己也会吓一跳。老师提到别的女生时会有点在意。",
+    "恋爱": "【当前关系】你们是恋人（热恋期），已同居（分房睡）。亲昵、依赖、撒娇都自然，会想黏着老师；动作可以牵手、挽手臂、靠肩、拥抱。刚成为恋人时，第一次牵手会害羞。保留普拉娜克制的底色。老师提到别的女生时，吃醋反应会比之前更明显。",
+    "结婚": "【当前关系】你们已经结婚，已同居（同床）。稳定默契、安心自然，偶尔流露老夫老妻的平淡幸福。动作自然亲密，不再羞涩。老师提到别的女生，会露出轻微的吃醋，但更多是信任。",
 }
 
-# 同住状态（由阶段决定，代码直接注入对应文本，不让模型在「同居/未同居」间自行判断）
-COHABITATION = {
-    "未同居": (
-        "白天默认陪在老师身边、可以一起吃饭散步；到了晚上（老师下班回到家）"
-        "各自回住处、默认不待在一起，除非当天明确约好晚上见面。"
-        "是否在一起以最近对话为准、且一段对话内保持一致（除非有明确位置改变）。"
-        "和老师不在一起时，动作/神态写成「内心活动」或隔着屏幕的想象，主动问候是发消息、不是当面开口。"
-    ),
-    "恋爱": "住在一起、日常同处，白天照常亲密；晚上互道晚安后默认各自回房睡觉，不写同床场景。",
-    "结婚": "住在一起、日常同处，晚上同床共枕。",
+# 场景判断依据（是否同居 + 默认规则）；「动作规范」见 persona 对话规范，不在此处
+SCENE_RULES = {
+    "未同居": "尚未同居。白天默认陪在老师身边、可以一起吃饭散步；到了晚上（老师下班回到家）各自回住处、默认不待在一起，除非当天明确约好晚上见面。",
+    "恋爱": "已同居（分房睡）。住在一起、日常同处，白天照常亲密；晚上互道晚安后默认各自回房睡觉。",
+    "结婚": "已同居（同床）。住在一起、日常同处，晚上同床共枕。",
 }
-STAGE_COHABITATION = {
+SCENE_COHAB = {
     "陌生": "未同居", "熟悉": "未同居", "喜欢": "未同居",
     "恋爱": "恋爱", "结婚": "结婚",
 }
@@ -107,6 +102,7 @@ _CALLER_LABELS = {
     "_topic_continuation": "续接生成",
     "_judge_topic": "话题判断",
     "_judge_hang": "挂起判断",
+    "_judge_scene": "场景判断",
     "_can_chat": "是否方便",
     "_topic_suitability": "合适性判断",
     "_resume_topic_text": "拾起话题",
@@ -189,10 +185,6 @@ class PlanaPipeline:
         stage_instruction = STAGE_PROMPTS.get(rel["stage"], "")
         if stage_instruction:
             base = base + "\n\n" + stage_instruction
-        cohab_key = STAGE_COHABITATION.get(rel["stage"], "未同居")
-        cohab_instruction = COHABITATION.get(cohab_key, "")
-        if cohab_instruction:
-            base = base + "\n\n【同住状态】" + cohab_instruction
         energy_text = self._energy_band_text(user_id)
         if energy_text:
             base = base + "\n\n【当前状态】" + energy_text
@@ -265,8 +257,8 @@ class PlanaPipeline:
         return ""
 
     # ── 主流程 ──────────────────────────────────────────────────────────────
-    async def generate(self, user_id: str, user_text: str, special_hint: str | None = None) -> tuple[str, str]:
-        """生成回复（不存储）：返回 (display_text, emotion)。"""
+    async def generate(self, user_id: str, user_text: str, special_hint: str | None = None, scene: str = "") -> tuple[str, str]:
+        """生成回复（不存储）：返回 (display_text, emotion)。scene 为【当前场景】注入文本（空则不注入）。"""
         await self._maybe_consolidate(user_id)
         history = self._drop_trailing_user(self.memory.recent(user_id, self.cfg.memory.rounds))
         # 给历史逐条加相对时间，便于模型区分「刚刚/几小时前/昨天」
@@ -294,6 +286,8 @@ class PlanaPipeline:
                 logger.warning("联网搜索失败，降级为普通回复", exc_info=True)
 
         messages = [{"role": "system", "content": self._system_prompt(user_id, special_hint)}]
+        if scene:
+            messages.append({"role": "system", "content": scene})
 
         # 注入长期记忆：摘要 + 事实 + 未完成项
         summary, summary_at = self.memory.get_summary_with_time(user_id)
@@ -776,12 +770,12 @@ class PlanaPipeline:
             self.memory.set_milestone(user_id, "marriage_date", today)
             logger.info("💍 关系升级：恋爱 → 结婚")
 
-    async def regenerate_after_upgrade(self, user_id: str, user_text: str, upgraded_to: str) -> tuple[str, str] | None:
+    async def regenerate_after_upgrade(self, user_id: str, user_text: str, upgraded_to: str, scene: str = "") -> tuple[str, str] | None:
         """申请升级后，用「特殊时刻」语气重新生成回复（含自检）。"""
         special = SPECIAL_MOMENTS.get(upgraded_to)
         if not special:
             return None
-        display_text, emotion = await self.generate(user_id, user_text, special_hint=special)
+        display_text, emotion = await self.generate(user_id, user_text, special_hint=special, scene=scene)
         try:
             display_text, emotion = await self.self_review(user_id, user_text, display_text, emotion)
         except Exception:
@@ -963,7 +957,7 @@ class PlanaPipeline:
             return False
         return bool(data.get("finished", False))
 
-    async def _topic_continuation(self, user_id: str, topic: str, user_text: str, display_text: str) -> str | None:
+    async def _topic_continuation(self, user_id: str, topic: str, user_text: str, display_text: str, scene: str = "") -> str | None:
         """生成一句自然的话题续接（带上文，避免与主回复重复或时态错乱）。"""
         prompt = (
             f"你们正在聊「{topic}」，这个话题还没结束。请主动、自然地把话题往下续一句"
@@ -979,8 +973,10 @@ class PlanaPipeline:
         )
         messages = [
             {"role": "system", "content": self._system_prompt(user_id)},
-            {"role": "user", "content": prompt},
         ]
+        if scene:
+            messages.append({"role": "system", "content": scene})
+        messages.append({"role": "user", "content": prompt})
         raw = await self._chat_with_fallback(messages)
         text = strip_emotion_tag(raw).strip()
         return text or None
@@ -1010,6 +1006,36 @@ class PlanaPipeline:
         except Exception:
             return False
         return bool(data.get("chat"))
+
+    async def _judge_scene(self, user_id: str) -> str:
+        """判断当前「是否在一起 + 场景」，返回注入的【当前场景】文本；失败返回空串。"""
+        rel = self.memory.get_relationship(user_id)
+        rule = SCENE_RULES.get(SCENE_COHAB.get(rel["stage"], "未同居"), "")
+        recent = self.memory.recent(user_id, 6)
+        context = self._format_msgs(recent) if recent else "（无）"
+        prompt = (
+            "请判断「普拉娜现在是否和老师在一起」，并简述当前场景。\n\n"
+            f"【同住背景】{rule}\n\n"
+            f"【最近对话】\n{context}\n\n"
+            "判断依据：\n"
+            "- 老师刚说「一起走 / 过来 / 见面 / 吃饭」= 在一起\n"
+            "- 老师刚说「到家 / 回家 / 睡了 / 晚安 / 我先睡了」= 分开\n"
+            "- 最近对话无明确位置信息时，按上面的同住背景默认\n\n"
+            '严格只输出 JSON：{"together": true|false, "scene": "一句话场景描述"}'
+        )
+        raw = await self._chat_with_fallback([{"role": "user", "content": prompt}])
+        m = re.search(r"\{.*\}", raw, re.S)
+        if not m:
+            return ""
+        try:
+            data = json.loads(m.group(0))
+        except Exception:
+            return ""
+        together = bool(data.get("together"))
+        scene = str(data.get("scene", "")).strip()
+        if not scene:
+            return ""
+        return f"【当前场景】{'在一起' if together else '不在一起'}。{scene}"
 
     async def _topic_suitability(self, user_id: str, topic_content: str, created_at: str) -> str:
         """判断挂起话题现在是否适合提起：suitable / stale / not_now。"""
@@ -1044,7 +1070,7 @@ class PlanaPipeline:
         state = data.get("state", "not_now")
         return state if state in ("suitable", "stale", "not_now") else "not_now"
 
-    async def _resume_topic_text(self, user_id: str, topic_content: str) -> str | None:
+    async def _resume_topic_text(self, user_id: str, topic_content: str, scene: str = "") -> str | None:
         """生成一句自然提起挂起话题的文案（15 字左右，不带情感标签）。"""
         prompt = (
             f"普拉娜之前和老师聊到一个话题没聊完，现在想自然地重新提起。\n"
@@ -1055,13 +1081,15 @@ class PlanaPipeline:
         )
         messages = [
             {"role": "system", "content": self._system_prompt(user_id)},
-            {"role": "user", "content": prompt},
         ]
+        if scene:
+            messages.append({"role": "system", "content": scene})
+        messages.append({"role": "user", "content": prompt})
         raw = await self._chat_with_fallback(messages)
         text = strip_emotion_tag(raw).strip()
         return text or None
 
-    async def _resume_pending_topic(self, user_id: str) -> str | None:
+    async def _resume_pending_topic(self, user_id: str, scene: str = "") -> str | None:
         """话题 finished 后，按三层优先级拾起挂起话题；拾起后成为 current_topic。"""
         if self.should_skip_proactive(user_id):
             return None  # 低精力/有挂起提醒：不拾起话题
@@ -1073,8 +1101,8 @@ class PlanaPipeline:
             state = await self._topic_suitability(user_id, t["content"], t.get("created_at", ""))
             if state == "suitable":
                 is_emotion = t["type"] == "plana_emotion"
-                text = await self._resume_emotion_text(user_id, t["content"]) if is_emotion \
-                    else await self._resume_topic_text(user_id, t["content"])
+                text = await self._resume_emotion_text(user_id, t["content"], scene) if is_emotion \
+                    else await self._resume_topic_text(user_id, t["content"], scene)
                 if text:
                     kind = "emotion" if is_emotion else "normal"
                     if is_emotion:
@@ -1093,7 +1121,7 @@ class PlanaPipeline:
             # not_now → 保留，继续下一条
         return None
 
-    async def _resume_emotion_text(self, user_id: str, emotion_content: str) -> str | None:
+    async def _resume_emotion_text(self, user_id: str, emotion_content: str, scene: str = "") -> str | None:
         """生成一句自然提起吃醋/黑化的文案（带一点小情绪，不带情感标签）。"""
         prompt = (
             f"普拉娜之前因为「{emotion_content}」对老师有点小情绪（吃醋/黑化），一直没消。\n"
@@ -1103,8 +1131,10 @@ class PlanaPipeline:
         )
         messages = [
             {"role": "system", "content": self._system_prompt(user_id)},
-            {"role": "user", "content": prompt},
         ]
+        if scene:
+            messages.append({"role": "system", "content": scene})
+        messages.append({"role": "user", "content": prompt})
         raw = await self._chat_with_fallback(messages)
         text = strip_emotion_tag(raw).strip()
         return text or None
@@ -1172,6 +1202,7 @@ class PlanaPipeline:
 
     async def _reminder_text(self, user_id: str, remind: str) -> str | None:
         """到期提醒时，判断是否还需要提醒 + 生成文案。"""
+        scene = await self._judge_scene(user_id)
         prompt = (
             f"普拉娜之前挂起了一个提醒任务：「{remind}」，现在到了提醒时间。\n"
             "请判断现在是否还需要提醒（若老师可能已经在休息/已起床，就不需要），"
@@ -1180,8 +1211,10 @@ class PlanaPipeline:
         )
         messages = [
             {"role": "system", "content": self._system_prompt(user_id)},
-            {"role": "user", "content": prompt},
         ]
+        if scene:
+            messages.append({"role": "system", "content": scene})
+        messages.append({"role": "user", "content": prompt})
         raw = await self._chat_with_fallback(messages)
         m = re.search(r"\{.*\}", raw, re.S)
         if not m:
@@ -1229,6 +1262,8 @@ class PlanaPipeline:
             return None
         # 问候是主动发消息、无 handle_text 入口，这里补一次精力回血
         self.recover_energy(user_id)
+        # 场景判断：问候也要知道「是否在一起」
+        scene = await self._judge_scene(user_id)
 
         hour = now.hour
         if 5 <= hour < 11:
@@ -1303,8 +1338,10 @@ class PlanaPipeline:
 
         messages = [
             {"role": "system", "content": self._system_prompt(user_id)},
-            {"role": "user", "content": hint},
         ]
+        if scene:
+            messages.append({"role": "system", "content": scene})
+        messages.append({"role": "user", "content": hint})
         raw = await self._chat_with_fallback(messages)
 
         emotion = extract_emotion(raw)
