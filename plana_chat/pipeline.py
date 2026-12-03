@@ -68,7 +68,7 @@ STAGE_PROMPTS = {
 
 # 场景判断依据（是否同居 + 默认规则）；「动作规范」见 persona 对话规范，不在此处
 SCENE_RULES = {
-    "未同居": "尚未同居。白天默认陪在老师身边、可以一起吃饭散步；到了晚上（老师下班回到家）各自回住处、默认不待在一起，除非当天明确约好晚上见面。",
+    "未同居": "尚未同居。白天默认陪在老师身边、可以一起吃饭散步；老师下班回到家之后，才各自回住处、默认不待在一起（只要还没各自到家、或约好一起吃饭/出门，就仍在一起）。",
     "恋爱": "已同居（分房睡）。住在一起、日常同处，白天照常亲密；晚上互道晚安后默认各自回房睡觉。",
     "结婚": "已同居（同床）。住在一起、日常同处，晚上同床共枕。",
 }
@@ -1058,6 +1058,15 @@ class PlanaPipeline:
             return ""
         return f"【当前场景】{'在一起' if together else '不在一起'}。{scene}"
 
+    def _greeting_scene(self, stage: str, period: str) -> str:
+        """主动问候的场景（硬编码，不发 LLM）：未同居仅中午在一起，其余发消息；同居总是同处。"""
+        cohab = SCENE_COHAB.get(stage, "未同居")
+        if cohab == "未同居":
+            if period == "中午":
+                return "【当前场景】在一起。白天陪在老师身边。"
+            return "【当前场景】不在一起。各自在家，发消息问候。"
+        return "【当前场景】在一起。同居，同处家中。"
+
     async def _topic_suitability(self, user_id: str, topic_content: str, created_at: str) -> str:
         """判断挂起话题现在是否适合提起：suitable / stale / not_now。"""
         now = datetime.now().strftime("%Y-%m-%d %H:%M")
@@ -1283,8 +1292,6 @@ class PlanaPipeline:
             return None
         # 问候是主动发消息、无 handle_text 入口，这里补一次精力回血
         self.recover_energy(user_id)
-        # 场景判断：问候也要知道「是否在一起」
-        scene = await self._judge_scene(user_id)
 
         hour = now.hour
         if 5 <= hour < 11:
@@ -1293,6 +1300,9 @@ class PlanaPipeline:
             period = "中午"
         else:
             period = "晚上"
+        # 主动问候场景硬编码（不发 LLM）：未同居仅中午在一起，其余发消息；同居总是同处
+        stage = self.memory.get_relationship(user_id)["stage"]
+        scene = self._greeting_scene(stage, period)
         user_msgs = self.memory.recent_user_messages(user_id, limit=3)
         if user_msgs:
             lines = []
