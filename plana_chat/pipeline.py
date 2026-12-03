@@ -1030,15 +1030,18 @@ class PlanaPipeline:
         rule = SCENE_RULES.get(SCENE_COHAB.get(rel["stage"], "未同居"), "")
         recent = self.memory.recent(user_id, 6)
         context = self._format_msgs(recent) if recent else "（无）"
+        now = datetime.now()
         prompt = (
             "请判断「普拉娜现在是否和老师在一起」，并简述当前场景。\n\n"
+            f"当前时间：{now.strftime('%Y-%m-%d %H:%M')}（{self._period(now.hour)}）\n"
             f"【同住背景】{rule}\n\n"
             f"【最近对话】\n{context}\n\n"
             "判断依据：\n"
             "- 老师刚说「一起走 / 过来 / 见面 / 吃饭」= 在一起\n"
             "- 老师刚说「到家 / 回家」= 分开（各自回住处）\n"
             "- 「晚安 / 睡了 / 我先睡了」结合上面的同住背景理解：尚未同居→各自回家（不在一起）；已同居分房→各自回房（不在一起）；已同居同床→同床入睡（在一起）\n"
-            "- 最近对话无明确位置信息时，按上面的同住背景默认\n\n"
+            "- 最近对话无明确位置信息时，按上面的同住背景默认\n"
+            "- 若最近对话距离当前时间很久（跨天/隔天/数小时），说明时间已过去，按当前时间重新判断场景，不要沿用旧对话里的「晚安/各自回住处/一起走」等旧状态\n\n"
             '严格只输出 JSON：{"together": true|false, "scene": "一句话场景描述"}'
         )
         raw = await self._chat_with_fallback([{"role": "user", "content": prompt}])
