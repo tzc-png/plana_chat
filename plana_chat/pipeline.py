@@ -830,26 +830,35 @@ class PlanaPipeline:
     async def _judge_topic(self, user_id: str, user_text: str) -> dict:
         """①判断：一次 LLM 输出 {has_content, same, topic}（是否挂起由 _judge_hang 单独判断）。"""
         cur = self.memory.get_current_topic(user_id)
-        if not cur["topic"]:
-            # 首次对话，无当前话题：视为新话题，直接进入
-            return {"has_content": True, "same": True, "topic": user_text[:40]}
 
         recent = self.memory.recent(user_id, 3)
         # 阶段0已把老师这句话写入库，若它出现在历史末尾则去掉，避免与下面的「老师这句话」重复
         if recent and recent[-1].get("role") == "user" and recent[-1].get("content") == user_text:
             recent = recent[:-1]
         context = self._format_msgs(recent) if recent else "（无）"
-        max_chars = self.cfg.memory.get("topic_max_chars", 80)
-        prompt = (
-            "请判断老师这句话，输出三个字段：\n"
-            "1. has_content：这句话是否有实际指向（「嗯嗯」「哦」「这样啊」等无营养内容 → false）\n"
-            "2. same：这句话和「当前话题」是否还在聊同一件事（同一件事/同一个活动，不是同一个大主题；比如中午吃饭和晚上散步是两件事，应判 false）\n"
-            f"3. topic：当前正在聊的「这一件事」的一句话总结，涵盖起因、经过、结果；只概括当前这件事，不要累积成整天的时间线；控制在 {max_chars} 字以内\n\n"
-            f"当前话题：{cur['topic']}（类型：{cur['kind']}）\n"
-            f"老师这句话：{user_text}\n\n"
-            f"【最近的对话】\n{context}\n\n"
-            '严格只输出 JSON：{"has_content": true|false, "same": true|false, "topic": "..."}'
-        )
+
+        if cur["topic"]:
+            max_chars = self.cfg.memory.get("topic_max_chars", 80)
+            prompt = (
+                "请判断老师这句话，输出三个字段：\n"
+                "1. has_content：这句话是否有实际指向（「嗯嗯」「哦」「这样啊」等无营养内容 → false）\n"
+                "2. same：这句话和「当前话题」是否还在聊同一件事（同一件事/同一个活动，不是同一个大主题；比如中午吃饭和晚上散步是两件事，应判 false）\n"
+                f"3. topic：当前正在聊的「这一件事」的一句话总结，涵盖起因、经过、结果；只概括当前这件事，不要累积成整天的时间线；控制在 {max_chars} 字以内\n\n"
+                f"当前话题：{cur['topic']}（类型：{cur['kind']}）\n"
+                f"老师这句话：{user_text}\n\n"
+                f"【最近的对话】\n{context}\n\n"
+                '严格只输出 JSON：{"has_content": true|false, "same": true|false, "topic": "..."}'
+            )
+        else:
+            # 空话题（话题刚结束/首次对话）：也发一次判断，只判是否无营养，same/topic 用默认
+            prompt = (
+                "请判断老师这句话是否有实际指向（是否无营养）。\n"
+                "「嗯嗯」「哦」「这样啊」等无营养内容 → false；有实际指向 → true。\n\n"
+                f"老师这句话：{user_text}\n\n"
+                f"【最近的对话】\n{context}\n\n"
+                '严格只输出 JSON：{"has_content": true|false}'
+            )
+
         messages = [
             {"role": "system", "content": self._system_prompt(user_id)},
             {"role": "user", "content": prompt},
@@ -862,11 +871,19 @@ class PlanaPipeline:
             data = json.loads(m.group(0))
         except Exception:
             return {"has_content": True, "same": True, "topic": user_text[:40]}
-        result = {
-            "has_content": bool(data.get("has_content", True)),
-            "same": bool(data.get("same", True)),
-            "topic": str(data.get("topic", user_text[:40])),
-        }
+
+        if cur["topic"]:
+            result = {
+                "has_content": bool(data.get("has_content", True)),
+                "same": bool(data.get("same", True)),
+                "topic": str(data.get("topic", user_text[:40])),
+            }
+        else:
+            result = {
+                "has_content": bool(data.get("has_content", True)),
+                "same": True,
+                "topic": user_text[:40],
+            }
         logger.info("话题判断：has_content=%s same=%s topic=%s", result["has_content"], result["same"], result["topic"])
         return result
 
