@@ -28,3 +28,6 @@ user_files/
 # 其他工具
 .pytest_cache/
 nb-cli.*
+
+# 外部调研项目（克隆的开源仓库，不进 git）
+research/
